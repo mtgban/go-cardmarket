@@ -390,10 +390,9 @@ func openReader(ctx context.Context, path string) (io.ReadCloser, error) {
 	}
 
 	if u.Scheme == "b2" {
-		accessKey := os.Getenv("B2_APPLICATION_KEY_ID")
-		secretKey := os.Getenv("B2_APPLICATION_KEY")
-		if accessKey == "" || secretKey == "" {
-			return nil, errors.New("missing B2_APPLICATION_KEY_ID or B2_APPLICATION_KEY env vars")
+		accessKey, secretKey, err := b2Credentials()
+		if err != nil {
+			return nil, err
 		}
 		return simplecloud.Open(ctx, path, simplecloud.WithB2Credentials(accessKey, secretKey))
 	}
@@ -416,10 +415,9 @@ func openWriter(ctx context.Context, path string) (io.WriteCloser, error) {
 	case "":
 		bucket = &simplecloud.FileBucket{}
 	case "b2":
-		accessKey := os.Getenv("B2_APPLICATION_KEY_ID")
-		secretKey := os.Getenv("B2_APPLICATION_KEY")
-		if accessKey == "" || secretKey == "" {
-			return nil, errors.New("missing B2_APPLICATION_KEY_ID or B2_APPLICATION_KEY env vars")
+		accessKey, secretKey, err := b2Credentials()
+		if err != nil {
+			return nil, err
 		}
 		bucket, err = simplecloud.NewB2Client(ctx, accessKey, secretKey, u.Host)
 		if err != nil {
@@ -430,4 +428,15 @@ func openWriter(ctx context.Context, path string) (io.WriteCloser, error) {
 	}
 
 	return simplecloud.InitWriter(ctx, bucket, path)
+}
+
+// b2Credentials reads the bucket key pair, named as the b2 command line
+// names it.
+func b2Credentials() (accessKey, secretKey string, err error) {
+	accessKey = os.Getenv("B2_APPLICATION_KEY_ID")
+	secretKey = os.Getenv("B2_APPLICATION_KEY")
+	if accessKey == "" || secretKey == "" {
+		return "", "", errors.New("missing B2_APPLICATION_KEY_ID or B2_APPLICATION_KEY env vars")
+	}
+	return accessKey, secretKey, nil
 }
