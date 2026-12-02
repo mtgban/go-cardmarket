@@ -5,10 +5,12 @@ run-name: Catalog dump (${{ inputs.game || (github.event.schedule == '30 6 * * *
 # published beside the game's datastore, and the price runs read the file
 # instead of crawling.
 #
-# Magic walks on a cron of its own, placed in the morning lull of go-mtgban's
-# Cardmarket Market and Sealed runs, which page through the API's articles
-# from about 12:30 UTC until about 09:30 the next day. GitHub starts these
-# schedules two to five hours late, so 06:30 lands the walk in that lull.
+# Magic walks on a cron of its own. It is aimed at the morning lull of
+# go-mtgban's Cardmarket Market and Sealed runs, which page through the API's
+# articles from about 12:30 UTC until about 09:30 the next day, but GitHub
+# starts this repository's schedules six to twenty hours late, so the walk
+# usually lands during those runs anyway. The client's 429 budget is what
+# absorbs the overlap.
 on:
   schedule:
     - cron: "45 16 * * *"
