@@ -226,6 +226,11 @@ uses.
 - `DownloadProductListSingles(ctx, game) ([]ProductList, error)`
 - `DownloadProductListSealed(ctx, game) ([]ProductList, error)`
 
+A request that fails before the file starts arriving (a refused or reset
+connection, a 429 or a 5xx) is tried again up to three times. A file the site
+has not published answers 403 and is not retried, and neither is a connection
+that drops partway through the file: that fails the download.
+
 Each has a `…File` form — `DownloadPriceGuideFile(ctx, game) (*PriceGuideFile, error)`,
 and likewise for the two product lists — that also returns the file's `Version`
 and the `CreatedAt` Cardmarket stamped it with, so a caller can refuse a file
