@@ -75,7 +75,7 @@ func LoadCatalog(reader io.Reader) (*Catalog, error) {
 		return nil, err
 	}
 	if len(catalog.Data.Products) == 0 {
-		return nil, errors.New("empty catalog")
+		return nil, errors.New("cardmarket: empty catalog")
 	}
 	return &catalog, nil
 }
