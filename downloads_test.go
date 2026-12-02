@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -49,6 +50,52 @@ func TestGetDownloadStatusHandling(t *testing.T) {
 				return
 			}
 			resp.Body.Close()
+		})
+	}
+}
+
+// A blip is tried again and a missing file is not. Retry-After is honoured
+// for 503, so a zero here runs the real backoff policy without its sleeps.
+func TestGetDownloadRetries(t *testing.T) {
+	tests := []struct {
+		name       string
+		failures   int
+		statusCode int
+		wantCalls  int64
+		wantErr    string
+	}{
+		{"a 503 that clears is read", 2, http.StatusServiceUnavailable, 3, ""},
+		{"a 503 that does not clear gives up", 100, http.StatusServiceUnavailable,
+			downloadRetries + 1, "503 Service Unavailable"},
+		{"a missing file is asked for once", 100, http.StatusForbidden, 1, "403 Forbidden"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls atomic.Int64
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if calls.Add(1) <= int64(tt.failures) {
+					w.Header().Set("Retry-After", "0")
+					w.WriteHeader(tt.statusCode)
+					return
+				}
+				fmt.Fprint(w, `{"version":1,"products":[]}`)
+			}))
+			defer server.Close()
+
+			resp, err := getDownload(context.Background(), server.URL)
+			if err == nil {
+				resp.Body.Close()
+			}
+			if tt.wantErr == "" && err != nil {
+				t.Fatalf("getDownload() error = %v", err)
+			}
+			if tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
+				t.Fatalf("getDownload() error = %v, want one naming %q", err, tt.wantErr)
+			}
+			if got := calls.Load(); got != tt.wantCalls {
+				t.Errorf("server saw %d requests, want %d", got, tt.wantCalls)
+			}
 		})
 	}
 }

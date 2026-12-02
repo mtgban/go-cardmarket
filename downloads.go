@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cleanhttp"
+	"github.com/hashicorp/go-retryablehttp"
 )
 
 // The published catalog files, which the site serves to anyone: no app
@@ -17,19 +18,33 @@ const (
 	productListSinglesURL = "https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_%d.json"
 	productListSealedURL  = "https://downloads.s3.cardmarket.com/productCatalog/productList/products_nonsingles_%d.json"
 
-	// downloadTimeout bounds a whole file. These run to tens of megabytes
-	// for the larger games, so it is generous; it is here to stop a stalled
-	// connection holding a scheduled job open, not to pace a slow one.
+	// downloadTimeout bounds one attempt at a whole file. These run to tens
+	// of megabytes for the larger games, so it is generous; it is here to
+	// stop a stalled connection holding a scheduled job open, not to pace a
+	// slow one.
 	downloadTimeout = 5 * time.Minute
+
+	// downloadRetries is how many times a request that fails before the
+	// file starts arriving (a failed connection, a 429 or a 5xx) is tried
+	// again. A missing file answers 403 and is not retried, and neither is a
+	// connection that drops while the body is being read.
+	downloadRetries = 3
 )
 
-// downloadClient is the plain client the published files are read with. They
-// are unsigned static objects, so they need neither the API's credentials nor
-// its patience with rate limits.
+// downloadClient is the client the published files are read with. They are
+// unsigned static objects, so it needs neither the API's credentials nor its
+// patience with rate limits, only a few tries at a request that fails before
+// the file starts arriving, which would otherwise fail a whole price run.
 func downloadClient() *http.Client {
-	client := cleanhttp.DefaultClient()
-	client.Timeout = downloadTimeout
-	return client
+	client := retryablehttp.NewClient()
+	client.Logger = nil
+	client.HTTPClient = cleanhttp.DefaultClient()
+	client.HTTPClient.Timeout = downloadTimeout
+	client.RetryWaitMin = 2 * time.Second
+	client.RetryWaitMax = 10 * time.Second
+	client.RetryMax = downloadRetries
+	client.ErrorHandler = giveUp
+	return client.StandardClient()
 }
 
 // PriceGuide is one product's published prices: the low, the trend, and the
