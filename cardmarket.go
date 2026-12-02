@@ -667,7 +667,13 @@ func compareQueryValues(a, b string) int {
 
 // encodeQueryValue is a value as the signature base string carries it.
 func encodeQueryValue(value string) string {
-	return strings.ReplaceAll(url.QueryEscape(value), "+", "%20")
+	return percentSpaces(url.QueryEscape(value))
+}
+
+// percentSpaces turns the query encoding's + for a space into the %20 the
+// signature base string carries: MKM expects path-encoded queries.
+func percentSpaces(s string) string {
+	return strings.ReplaceAll(s, "+", "%20")
 }
 
 func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -690,9 +696,7 @@ func (t *authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	q.Set("oauth_version", "1.0")
 
 	addQueryParams(q, req.URL.Query())
-	// MKM expects path-encoded queries because javascript, but q.Encode() uses
-	// the query-encoding, so perform the only replacement that matters
-	queries := strings.Replace(q.Encode(), "+", "%20", -1)
+	queries := percentSpaces(q.Encode())
 
 	// Duplicate request url and drop query parameters
 	authURL := &url.URL{}
