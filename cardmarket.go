@@ -128,11 +128,13 @@ type Client struct {
 // NewClient returns a client signing with the given app credentials.
 //
 // The API is very sensitive to concurrent requests and answers a burst with
-// 429s - measured as a concurrency limiter rather than a rate limiter: one
-// request in flight at a time clears with no 429s at all. More in flight is
-// faster and pays for it in retries: on 10-listing pages of Articles, 8 in
-// flight ran about four times as fast as one, with a fifth to a half of
-// their requests refused and retried, each counted by RequestNo. Every 429
+// 429s. The limit is on the app token, shared by every connection and
+// machine signing with it, and one request in flight at a time clears with
+// no 429s at all. More in flight gains little and pays for it in retries,
+// each counted by RequestNo: on 10-listing pages of Articles, 8 in flight
+// ran under twice as fast as one, with nearly three requests refused for
+// each one answered, and on 100-listing pages 2 or 4 in flight ran no
+// faster than one. Every 429
 // observed carries a `Retry-After` of one second, so the backoff honours it
 // (falling back to jittered exponential backoff, up to 2-10 seconds times
 // the attempt number, for a response with none) rather than waiting a fixed
